@@ -133,7 +133,10 @@ let local={};try{local=JSON.parse(localStorage.getItem('hp')||'{}')}catch(e){}
 const watchers=[];
 const saveLocal=()=>{try{localStorage.setItem('hp',JSON.stringify(local))}catch(e){}watchers.forEach(f=>f())};
 function watch(col,cb){
-  if(db)return db.collection(root+'/lists/'+col).onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]={...d.data()});cb(o)},()=>status('Không tải được dữ liệu. Hãy mở lại trang.'));
+  if(db)return db.collection(root+'/lists/'+col).onSnapshot(s=>{
+    if(s&&Array.isArray(s.docs)){const o={};s.docs.forEach(d=>o[d.id]={...d.data()});cb(o);}
+    else{cb(s||{});}
+  },err=>{console.error('Supabase watch error:',err);status('Không tải được dữ liệu. Hãy mở lại trang.');});
   const f=()=>cb({...(local[col]||{})});watchers.push(f);f();
   return()=>{const i=watchers.indexOf(f);if(i>=0)watchers.splice(i,1)};
 }
@@ -271,6 +274,7 @@ function startCloudSession(user){
           if(!active)return;
           const result={};
           (data||[]).forEach(row=>{
+            if(!row||!row.doc_path)return;
             const id=row.doc_path.slice(collectionPath.length+1);
             if(id && !id.includes('/')) result[id]=row.data||{};
           });
